@@ -3,19 +3,6 @@ import Cocoa
 final class DisplayHelper {
     static let shared = DisplayHelper()
 
-    private init() {
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(screenParametersChanged),
-            name: NSApplication.didChangeScreenParametersNotification,
-            object: nil
-        )
-    }
-
-    @objc private func screenParametersChanged() {
-        NotificationCenter.default.post(name: .displaysChanged, object: nil)
-    }
-
     /// Returns the AppKit screen containing a point expressed in the global
     /// Core Graphics / Accessibility coordinate space.
     func screen(at point: CGPoint) -> NSScreen? {
@@ -117,8 +104,4 @@ final class DisplayHelper {
     private var primaryMaxY: CGFloat {
         (NSScreen.screens.first ?? NSScreen.main)?.frame.maxY ?? 0
     }
-}
-
-extension Notification.Name {
-    static let displaysChanged = Notification.Name("NudgeDisplaysChanged")
 }
