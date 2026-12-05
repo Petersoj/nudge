@@ -8,7 +8,7 @@ final class HotkeyManager {
     static let shared = HotkeyManager()
     private var hotkeyRefs: [EventHotKeyRef] = []
     private var actionMap: [UInt32: SnapAction] = [:]
-    private var nextID: UInt32 = 1
+    private var nextID: UInt32 = 0
     private var isRunning = false
     private var handlerInstalled = false
     private var lastEventTime: UInt64 = 0
@@ -17,14 +17,14 @@ final class HotkeyManager {
         guard !isRunning else { return }
         isRunning = true
         let trusted = AXIsProcessTrusted()
-        FileLog.write("HotkeyManager.start() trusted=\(trusted)")
+        os_log("HotkeyManager.start() trusted=\(trusted)")
         if !handlerInstalled {
             installEventHandler()
             handlerInstalled = true
-            FileLog.write("HotkeyManager: event handler installed")
+            os_log("HotkeyManager: event handler installed")
         }
         registerAllHotkeys()
-        FileLog.write("HotkeyManager: \(actionMap.count) hotkeys registered, trusted=\(trusted)")
+        os_log("HotkeyManager: \(self.actionMap.count) hotkeys registered, trusted=\(trusted)")
     }
 
     func stop() {
@@ -53,7 +53,7 @@ final class HotkeyManager {
         let handler: EventHandlerUPP = { _, event, _ -> OSStatus in
             var hotKeyID = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &hotKeyID)
-            FileLog.write("carbon-event: id=\(hotKeyID.id)")
+            os_log("carbon-event: id=\(hotKeyID.id)")
             DispatchQueue.main.async {
                 HotkeyManager.shared.handleHotkey(id: hotKeyID.id)
             }
@@ -65,29 +65,29 @@ final class HotkeyManager {
     private func handleHotkey(id: UInt32) {
         let actionName = actionMap[id]?.displayName ?? "nil"
         os_log("hotkey: id=%d action=%{public}@", log: log, type: .info, id, actionName)
-        FileLog.write("handleHotkey: id=\(id) action=\(actionName)")
+        os_log("handleHotkey: id=\(id) action=\(actionName)")
         guard let action = actionMap[id] else { return }
 
         let now = DispatchTime.now().uptimeNanoseconds
         let elapsed = now - lastEventTime
-        if elapsed < 50_000_000 { return }
+        if elapsed < 100_000_000 { return }
         lastEventTime = now
 
-        WindowManager.shared.performAction(action)
+        if (id % 2 == 0) {
+            WindowManager.shared.performAction(action)
+        } else {
+            WindowManager.shared.performActionOnAllWindows(action)
+        }
     }
 
     // MARK: - Registration
 
     private func registerAllHotkeys() {
         for action in SnapAction.allCases {
-            let hotkey = UserPreferences.shared.hotkey(for: action)
-            guard Self.shouldRegister(modifiers: hotkey.modifiers, keyCode: hotkey.keyCode) else { continue }
-            registerHotkey(action: action, modifiers: hotkey.modifiers, keyCode: hotkey.keyCode)
+            let hotkey = action.defaultHotkey
+            registerHotkey(action: action, modifiers: hotkey.modifiers | UInt32(controlKey | optionKey), keyCode: hotkey.keyCode)
+            registerHotkey(action: action, modifiers: hotkey.modifiers | UInt32(controlKey | optionKey | cmdKey), keyCode: hotkey.keyCode)
         }
-    }
-
-    static func shouldRegister(modifiers: UInt32, keyCode: UInt32) -> Bool {
-        modifiers != 0 && keyCode != 0
     }
 
     private func registerHotkey(action: SnapAction, modifiers: UInt32, keyCode: UInt32) {
@@ -100,7 +100,7 @@ final class HotkeyManager {
         if status == noErr, let ref = hotkeyRef {
             hotkeyRefs.append(ref)
         } else {
-            FileLog.write("FAILED to register hotkey \(action.rawValue) status=\(status)")
+            os_log("FAILED to register hotkey \(action.rawValue) status=\(status)")
         }
     }
 

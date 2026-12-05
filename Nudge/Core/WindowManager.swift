@@ -61,7 +61,7 @@ final class WindowManager {
             pid = frontApp.processIdentifier
             appElement = AXUIElementCreateApplication(pid)
         } else {
-            FileLog.write("getFocusedWindow: no app found")
+            os_log("getFocusedWindow: no app found")
             return nil
         }
 
@@ -76,7 +76,7 @@ final class WindowManager {
         if appResult == .success {
             let pidApp = AXUIElementCreateApplication(pid)
             if let window = axWindow(from: pidApp, appName: appName) {
-                FileLog.write("getFocusedWindow: OK via PID-rebased [\(appName)]")
+                os_log("getFocusedWindow: OK via PID-rebased [\(appName)]")
                 return window
             }
         }
@@ -87,7 +87,7 @@ final class WindowManager {
             return window
         }
 
-        FileLog.write("getFocusedWindow: ALL methods failed [\(appName)]")
+        os_log("getFocusedWindow: ALL methods failed [\(appName)]")
         return nil
     }
 
@@ -151,7 +151,7 @@ final class WindowManager {
                abs(pos.y - target.origin.y) < 10 &&
                abs(size.width - target.width) < 10 &&
                abs(size.height - target.height) < 10 {
-                FileLog.write("getFocusedWindow: OK via CGWindowList match [\(appName)]")
+                os_log("getFocusedWindow: OK via CGWindowList match [\(appName)]")
                 return w
             }
         }
@@ -159,7 +159,7 @@ final class WindowManager {
         // If no exact match, return the first window that has both pos and size
         for w in windows {
             if getPosition(of: w) != nil, getSize(of: w) != nil {
-                FileLog.write("getFocusedWindow: OK via CGWindowList first-visible [\(appName)]")
+                os_log("getFocusedWindow: OK via CGWindowList first-visible [\(appName)]")
                 return w
             }
         }
@@ -214,13 +214,13 @@ final class WindowManager {
         let currentFrame = getFrame(of: window)
         let windowID = getWindowID(of: window)
         disableEnhancedUI(for: window)
-        let resized = setSize(of: window, to: frame.size)
         let positioned = setPosition(of: window, to: frame.origin)
+        let resized = setSize(of: window, to: frame.size)
         if (resized || positioned), let currentFrame, let windowID {
             rememberPreviousFrame(currentFrame, for: windowID)
         }
         if !resized || !positioned {
-            FileLog.write("move: position=\(positioned) size=\(resized)")
+            os_log("move: position=\(positioned) size=\(resized)")
         }
         return resized && positioned
     }
@@ -252,7 +252,7 @@ final class WindowManager {
         if resized && positioned {
             forgetPreviousFrame(for: windowID)
         } else {
-            FileLog.write("restore: position=\(positioned) size=\(resized)")
+            os_log("restore: position=\(positioned) size=\(resized)")
         }
     }
 
@@ -288,7 +288,7 @@ final class WindowManager {
         let resized = setSize(of: window, to: CGSize(width: newWidth, height: newHeight))
         let positioned = setPosition(of: window, to: CGPoint(x: cgX, y: cgY))
         if !resized || !positioned {
-            FileLog.write("restoreFromMaximized: position=\(positioned) size=\(resized)")
+            os_log("restoreFromMaximized: position=\(positioned) size=\(resized)")
         }
     }
 
@@ -303,7 +303,7 @@ final class WindowManager {
         if resized && positioned {
             forgetPreviousFrame(for: windowID)
         } else {
-            FileLog.write("restoreAtCursor: position=\(positioned) size=\(resized)")
+            os_log("restoreAtCursor: position=\(positioned) size=\(resized)")
         }
     }
 
@@ -316,23 +316,47 @@ final class WindowManager {
             return
         }
 
-        FileLog.write("performAction(\(action.rawValue)): no focused window")
+        os_log("performAction(\(action.rawValue)): no focused window")
         os_log("performAction: no focused window", log: log, type: .error)
+    }
+
+    func performActionOnAllWindows(_ action: SnapAction) {
+        var allWindows: [AXUIElement] = []
+        var inaccessibleAppCount = 0
+        for app in NSWorkspace.shared.runningApplications {
+            guard app.activationPolicy == .regular else { continue }
+            let appElement = AXUIElementCreateApplication(app.processIdentifier)
+            AXUIElementSetMessagingTimeout(appElement, 0.25)
+            var value: AnyObject?
+            let result = AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &value)
+            guard result == .success, let windows = value as? [AXUIElement] else {
+                inaccessibleAppCount += 1
+                continue
+            }
+            allWindows.append(contentsOf: windows)
+        }
+        let windowCount = allWindows.count
+        DispatchQueue.concurrentPerform(iterations: windowCount) { i in
+            performActionOnAXWindow(allWindows[i], action: action)
+        }
+        if inaccessibleAppCount > 0 {
+            os_log("performActionOnAllWindows(\(action.rawValue)): could not read windows from \(inaccessibleAppCount) apps")
+            os_log("performActionOnAllWindows: could not read windows from %d apps", log: log, type: .error, inaccessibleAppCount)
+        }
+        if windowCount == 0 {
+            os_log("performActionOnAllWindows(\(action.rawValue)): no AX windows found")
+            os_log("performActionOnAllWindows: no AX windows found", log: log, type: .error)
+        }
     }
 
     private func performActionOnAXWindow(_ window: AXUIElement, action: SnapAction) {
         var pid: pid_t = 0
         guard AXUIElementGetPid(window, &pid) == .success else {
-            FileLog.write("performAction: cannot resolve window PID")
+            os_log("performAction: cannot resolve window PID")
             return
         }
         let appName = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "?"
         os_log("performAction: %{public}@ on %{public}@", log: log, type: .info, action.rawValue, appName)
-        if let app = NSRunningApplication(processIdentifier: pid),
-           let bundleID = app.bundleIdentifier,
-           UserPreferences.shared.isAppIgnored(bundleID) {
-            return
-        }
 
         guard let currentFrame = getFrame(of: window) else {
             os_log("performAction: cannot get window frame", log: log, type: .error)
@@ -476,7 +500,7 @@ final class WindowManager {
                 rememberPreviousFrame(currentFrame, for: windowID)
             }
         } else {
-            FileLog.write("center: failed to move window")
+            os_log("center: failed to move window")
         }
     }
 
