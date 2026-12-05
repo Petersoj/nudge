@@ -4,7 +4,7 @@ Fork of [mikusnuz/nudge](https://github.com/mikusnuz/nudge), with modifications 
 
 ## Keyboard Shortcuts
 
-Add the **⌘** to any of the below shortcuts to apply the action to all windows, including hidden ones.
+Add the **⌘** key to any of the below shortcuts to apply the action to all windows, including hidden ones.
 
 | Action | Shortcut |
 |--------|----------|
@@ -42,8 +42,8 @@ On first launch, grant Nudge **Accessibility** permissions when prompted in Syst
 
 ### Development
 
-Press **⌘R** to build and run for development
+Press **⌘R** to build and run for development.
 
 ### Production
 
-`Xcode > Product > Archive > Distribute App > Custom > Copy App`
+Xcode → Product → Archive → Distribute App → Custom → Copy App
