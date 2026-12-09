@@ -320,7 +320,7 @@ final class WindowManager {
         os_log("performAction: no focused window", log: log, type: .error)
     }
 
-    func performActionOnAllWindows(_ action: SnapAction) {
+    func performActionOnAllWindows(_ action: SnapAction, exceptThisWindow: AXUIElement? = nil) {
         var allWindows: [AXUIElement] = []
         var inaccessibleAppCount = 0
         for app in NSWorkspace.shared.runningApplications {
@@ -334,6 +334,9 @@ final class WindowManager {
                 continue
             }
             allWindows.append(contentsOf: windows)
+        }
+        if let excluded = exceptThisWindow {
+            allWindows.removeAll { CFEqual($0, excluded) }
         }
         let windowCount = allWindows.count
         DispatchQueue.concurrentPerform(iterations: windowCount) { i in
@@ -386,27 +389,8 @@ final class WindowManager {
             break
         }
 
-        // Check if window is ALREADY at the target snap position on this screen
-        let windowID = getWindowID(of: window)
-        if let targetFrame = SnapZone.frame(for: action, on: currentScreen) {
-            let cgTarget = convertToCG(nsFrame: targetFrame)
-            let exactMatch = Self.framesMatch(currentFrame, cgTarget)
-            let repeatMatch = windowID != nil &&
-                lastSnapAction?.windowID == windowID &&
-                lastSnapAction?.action == action &&
-                lastSnapAction?.screen == currentScreen
-            if exactMatch || repeatMatch {
-                if !action.hasCycleDirection {
-                    lastSnapAction = nil
-                    return
-                }
-                lastSnapAction = nil
-                cycleToNextMonitor(window: window, action: action, from: currentScreen)
-                return
-            }
-        }
-
         // Normal snap on current screen
+        let windowID = getWindowID(of: window)
         if let targetFrame = SnapZone.frame(for: action, on: currentScreen) {
             let cgFrame = convertToCG(nsFrame: targetFrame)
             move(window: window, to: cgFrame)
@@ -414,73 +398,6 @@ final class WindowManager {
                 lastSnapAction = (windowID: wid, action: action, screen: currentScreen)
             }
         }
-    }
-
-    // MARK: - Multi-Monitor Cycling
-
-    /// When window is already at the target position, move to next monitor with mirrored position
-    private func cycleToNextMonitor(window: AXUIElement, action: SnapAction, from screen: NSScreen) {
-        let screens = NSScreen.screens
-        guard screens.count > 1 else { return }
-
-        let direction = Self.cycleDirection(for: action)
-        let targetScreen: NSScreen?
-        if direction > 0 {
-            targetScreen = DisplayHelper.shared.nextScreen(from: screen)
-        } else {
-            targetScreen = DisplayHelper.shared.previousScreen(from: screen)
-        }
-        guard let nextScreen = targetScreen else { return }
-
-        // Mirror the action horizontally when crossing monitors
-        let mirroredAction = Self.mirroredAction(action)
-
-        if let targetFrame = SnapZone.frame(for: mirroredAction, on: nextScreen) {
-            let cgFrame = convertToCG(nsFrame: targetFrame)
-            move(window: window, to: cgFrame)
-        }
-    }
-
-    /// Mirror an action horizontally (right↔left, keeping top/bottom)
-    /// For top/bottom half: keep the same shape on the next monitor
-    static func mirroredAction(_ action: SnapAction) -> SnapAction {
-        switch action {
-        case .leftHalf: return .rightHalf
-        case .rightHalf: return .leftHalf
-        case .topLeft: return .topRight
-        case .topRight: return .topLeft
-        case .bottomLeft: return .bottomRight
-        case .bottomRight: return .bottomLeft
-        case .leftThird: return .rightThird
-        case .rightThird: return .leftThird
-        case .leftTwoThirds: return .rightTwoThirds
-        case .rightTwoThirds: return .leftTwoThirds
-        // Top/bottom half: mirror vertically when crossing monitors
-        case .topHalf: return .bottomHalf
-        case .bottomHalf: return .topHalf
-        default: return action
-        }
-    }
-
-    /// Right-side actions cycle right, left-side actions cycle left
-    /// Bottom half cycles right (like rightHalf), top half cycles left (like leftHalf)
-    static func cycleDirection(for action: SnapAction) -> Int {
-        switch action {
-        case .rightHalf, .topRight, .bottomRight, .rightThird, .rightTwoThirds, .bottomHalf:
-            return 1
-        case .leftHalf, .topLeft, .bottomLeft, .leftThird, .leftTwoThirds, .topHalf:
-            return -1
-        default:
-            return 1
-        }
-    }
-
-    /// Check if two frames match (within tolerance)
-    static func framesMatch(_ a: CGRect, _ b: CGRect, tolerance: CGFloat = 15) -> Bool {
-        return abs(a.origin.x - b.origin.x) < tolerance &&
-               abs(a.origin.y - b.origin.y) < tolerance &&
-               abs(a.width - b.width) < tolerance &&
-               abs(a.height - b.height) < tolerance
     }
 
     // MARK: - Special Actions
