@@ -48,7 +48,7 @@ struct SnapZone {
             return f
         case .center:
             return nil
-        case .restore, .nextDisplay, .previousDisplay:
+        case .nextDisplay, .previousDisplay:
             return nil
         }
     }
