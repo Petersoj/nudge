@@ -49,7 +49,7 @@ enum SnapAction: String, CaseIterable {
         case .centerTwoThirds: return UInt32(kVK_ANSI_Backslash)
         case .rightTwoThirds:  return UInt32(kVK_ANSI_RightBracket)
         case .maximize:        return UInt32(kVK_Return)
-        case .center:          return UInt32(kVK_ANSI_C)
+        case .center:          return UInt32(kVK_ANSI_O)
         case .nextDisplay:     return UInt32(kVK_ANSI_Equal)
         case .previousDisplay: return UInt32(kVK_ANSI_Minus)
         }
