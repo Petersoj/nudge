@@ -32,26 +32,46 @@ enum SnapAction: String, CaseIterable {
         }
     }
 
-    var defaultHotkey: (modifiers: UInt32, keyCode: UInt32) {
+    var hotkey: UInt32 {
         switch self {
-        case .leftHalf:        return (0, UInt32(kVK_LeftArrow))
-        case .rightHalf:       return (0, UInt32(kVK_RightArrow))
-        case .topHalf:         return (0, UInt32(kVK_UpArrow))
-        case .bottomHalf:      return (0, UInt32(kVK_DownArrow))
-        case .topLeft:         return (0, UInt32(kVK_ANSI_U))
-        case .topRight:        return (0, UInt32(kVK_ANSI_I))
-        case .bottomLeft:      return (0, UInt32(kVK_ANSI_J))
-        case .bottomRight:     return (0, UInt32(kVK_ANSI_K))
-        case .leftThird:       return (0, UInt32(kVK_ANSI_Comma))
-        case .centerThird:     return (0, UInt32(kVK_ANSI_Slash))
-        case .rightThird:      return (0, UInt32(kVK_ANSI_Period))
-        case .leftTwoThirds:   return (0, UInt32(kVK_ANSI_LeftBracket))
-        case .centerTwoThirds: return (0, UInt32(kVK_ANSI_Backslash))
-        case .rightTwoThirds:  return (0, UInt32(kVK_ANSI_RightBracket))
-        case .maximize:        return (0, UInt32(kVK_Return))
-        case .center:          return (0, UInt32(kVK_ANSI_C))
-        case .nextDisplay:     return (UInt32(shiftKey), UInt32(kVK_RightArrow))
-        case .previousDisplay: return (UInt32(shiftKey), UInt32(kVK_LeftArrow))
+        case .leftHalf:        return UInt32(kVK_LeftArrow)
+        case .rightHalf:       return UInt32(kVK_RightArrow)
+        case .topHalf:         return UInt32(kVK_UpArrow)
+        case .bottomHalf:      return UInt32(kVK_DownArrow)
+        case .topLeft:         return UInt32(kVK_ANSI_U)
+        case .topRight:        return UInt32(kVK_ANSI_I)
+        case .bottomLeft:      return UInt32(kVK_ANSI_J)
+        case .bottomRight:     return UInt32(kVK_ANSI_K)
+        case .leftThird:       return UInt32(kVK_ANSI_Comma)
+        case .centerThird:     return UInt32(kVK_ANSI_Slash)
+        case .rightThird:      return UInt32(kVK_ANSI_Period)
+        case .leftTwoThirds:   return UInt32(kVK_ANSI_LeftBracket)
+        case .centerTwoThirds: return UInt32(kVK_ANSI_Backslash)
+        case .rightTwoThirds:  return UInt32(kVK_ANSI_RightBracket)
+        case .maximize:        return UInt32(kVK_Return)
+        case .center:          return UInt32(kVK_ANSI_C)
+        case .nextDisplay:     return UInt32(kVK_ANSI_Equal)
+        case .previousDisplay: return UInt32(kVK_ANSI_Minus)
+        }
+    }
+
+    var oppositeFill: SnapAction {
+        switch self {
+        case .leftHalf: return .rightHalf
+        case .rightHalf: return .leftHalf
+        case .topHalf: return .bottomHalf
+        case .bottomHalf: return .topHalf
+        case .topLeft: return .topRight
+        case .topRight: return .topLeft
+        case .bottomLeft: return .bottomRight
+        case .bottomRight: return .bottomLeft
+        case .leftThird: return .rightTwoThirds
+        case .rightThird: return .leftTwoThirds
+        case .leftTwoThirds: return .rightThird
+        case .rightTwoThirds: return .leftThird
+        case .nextDisplay: return .nextDisplay
+        case .previousDisplay: return .previousDisplay
+        default: return self
         }
     }
 }

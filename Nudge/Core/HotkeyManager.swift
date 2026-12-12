@@ -4,11 +4,14 @@ import os.log
 
 private let log = OSLog(subsystem: "run.nudge.app", category: "HotkeyManager")
 
+enum SnapActionTarget: String, CaseIterable {
+    case focused, allWindows, allWindowsOppositeFill
+}
+
 final class HotkeyManager {
     static let shared = HotkeyManager()
     private var hotkeyRefs: [EventHotKeyRef] = []
-    private var actionMap: [UInt32: SnapAction] = [:]
-    private var nextID: UInt32 = 0
+    private var actionMap: [UInt32: (action: SnapAction, target: SnapActionTarget)] = [:]
     private var isRunning = false
     private var handlerInstalled = false
     private var lastEventTime: UInt64 = 0
@@ -16,34 +19,18 @@ final class HotkeyManager {
     func start() {
         guard !isRunning else { return }
         isRunning = true
-        let trusted = AXIsProcessTrusted()
-        os_log("HotkeyManager.start() trusted=\(trusted)")
         if !handlerInstalled {
             installEventHandler()
             handlerInstalled = true
             os_log("HotkeyManager: event handler installed")
         }
         registerAllHotkeys()
-        os_log("HotkeyManager: \(self.actionMap.count) hotkeys registered, trusted=\(trusted)")
     }
 
     func stop() {
         guard isRunning else { return }
         isRunning = false
         unregisterAllHotkeys()
-    }
-
-    func reloadHotkeys() {
-        unregisterAllHotkeys()
-        registerAllHotkeys()
-    }
-
-    func pause() {
-        unregisterAllHotkeys()
-    }
-
-    func resume() {
-        registerAllHotkeys()
     }
 
     // MARK: - Carbon Event Handler
@@ -63,40 +50,43 @@ final class HotkeyManager {
     }
 
     private func handleHotkey(id: UInt32) {
-        let actionName = actionMap[id]?.displayName ?? "nil"
-        os_log("hotkey: id=%d action=%{public}@", log: log, type: .info, id, actionName)
-        os_log("handleHotkey: id=\(id) action=\(actionName)")
         guard let action = actionMap[id] else { return }
-
+        os_log("handleHotkey: id=\(id) action=\(action.action.displayName)")
         let now = DispatchTime.now().uptimeNanoseconds
         let elapsed = now - lastEventTime
         if elapsed < 100_000_000 { return }
         lastEventTime = now
-
-        if (id % 2 == 0) {
-            WindowManager.shared.performAction(action)
-        } else {
-            WindowManager.shared.performActionOnAllWindows(action)
+        switch action.target {
+        case .focused:
+            WindowManager.shared.performAction(action.action)
+            break
+        case .allWindows:
+            WindowManager.shared.performActionOnAllWindows(action.action)
+            break
+        case .allWindowsOppositeFill:
+            WindowManager.shared.performActionOnAllWindowsOppositeFill(action.action)
+            break
         }
     }
 
     // MARK: - Registration
 
     private func registerAllHotkeys() {
+        var id: UInt32 = 0;
         for action in SnapAction.allCases {
-            let hotkey = action.defaultHotkey
-            registerHotkey(action: action, modifiers: hotkey.modifiers | UInt32(controlKey | optionKey), keyCode: hotkey.keyCode)
-            registerHotkey(action: action, modifiers: hotkey.modifiers | UInt32(controlKey | optionKey | cmdKey), keyCode: hotkey.keyCode)
+            registerHotkey(id: id, action: action, target: .focused, modifiers: UInt32(controlKey | optionKey), keyCode: action.hotkey)
+            id += 1
+            registerHotkey(id: id, action: action, target: .allWindows, modifiers: UInt32(controlKey | optionKey | cmdKey), keyCode: action.hotkey)
+            id += 1
+            registerHotkey(id: id, action: action, target: .allWindowsOppositeFill, modifiers: UInt32(controlKey | cmdKey), keyCode: action.hotkey)
+            id += 1
         }
     }
 
-    private func registerHotkey(action: SnapAction, modifiers: UInt32, keyCode: UInt32) {
-        let id = nextID
-        nextID += 1
-        actionMap[id] = action
-        let hotkeyID = EventHotKeyID(signature: OSType(0x4E554447), id: id)
+    private func registerHotkey(id: UInt32, action: SnapAction, target: SnapActionTarget, modifiers: UInt32, keyCode: UInt32) {
+        actionMap[id] = (action, target)
         var hotkeyRef: EventHotKeyRef?
-        let status = RegisterEventHotKey(keyCode, modifiers, hotkeyID, GetApplicationEventTarget(), 0, &hotkeyRef)
+        let status = RegisterEventHotKey(keyCode, modifiers, EventHotKeyID(signature: OSType(0x4E554447), id: id), GetApplicationEventTarget(), 0, &hotkeyRef)
         if status == noErr, let ref = hotkeyRef {
             hotkeyRefs.append(ref)
         } else {
@@ -110,6 +100,5 @@ final class HotkeyManager {
         }
         hotkeyRefs.removeAll()
         actionMap.removeAll()
-        nextID = 1
     }
 }

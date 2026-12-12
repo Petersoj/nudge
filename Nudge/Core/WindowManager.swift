@@ -239,6 +239,17 @@ final class WindowManager {
             os_log("performActionOnAllWindows: no AX windows found", log: log, type: .error)
         }
     }
+    
+    func performActionOnAllWindowsOppositeFill(_ action: SnapAction) {
+        let oppositeFill = action.oppositeFill
+        if action == oppositeFill {
+            performActionOnAllWindows(action)
+        } else if let window = getFocusedWindow() {
+            performActionOnAXWindow(window, action: action)
+            performActionOnAllWindows(oppositeFill, exceptThisWindow: window)
+            return
+        }
+    }
 
     private func performActionOnAXWindow(_ window: AXUIElement, action: SnapAction) {
         var pid: pid_t = 0
