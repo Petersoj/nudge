@@ -4,29 +4,32 @@ Fork of [mikusnuz/nudge](https://github.com/mikusnuz/nudge), with modifications 
 
 ## Keyboard Shortcuts
 
-Add the **⌘** key to any of the below shortcuts to apply the action to all windows, including hidden ones.
-
-| Action | Shortcut |
+| Window Target | Hotkey Prefix |
 |--------|----------|
-| Left Half | ⌃⌥← |
-| Right Half | ⌃⌥→ |
-| Top Half | ⌃⌥↑ |
-| Bottom Half | ⌃⌥↓ |
-| Top Left | ⌃⌥U |
-| Top Right | ⌃⌥I |
-| Bottom Left | ⌃⌥J |
-| Bottom Right | ⌃⌥K |
-| Left Third | ⌃⌥, |
-| Center Third | ⌃⌥/ |
-| Right Third | ⌃⌥. |
-| Left Two Thirds | ⌃⌥[ |
-| Center Two Thirds | ⌃⌥\ |
-| Right Two Thirds | ⌃⌥] |
-| Maximize | ⌃⌥↩ |
-| Center | ⌃⌥C |
-| Restore | ⌃⌥⌫ |
-| Next Display | ⇧⌃⌥→ |
-| Previous Display | ⇧⌃⌥← |
+| Currently focused | ⌃⌥ |
+| All windows (including hidden ones) | ⌃⌥⌘ |
+| Currently focused follows suffix, all other windows (including hidden ones) follow opposite suffix | ⌃⌘ |
+
+| Action | Hotkey Suffix |
+|--------|----------|
+| Left Half | ← |
+| Right Half | → |
+| Top Half | ↑ |
+| Bottom Half | ↓ |
+| Top Left | U |
+| Top Right | I |
+| Bottom Left | J |
+| Bottom Right | K |
+| Left Third | , |
+| Center Third | / |
+| Right Third | . |
+| Left Two Thirds | [ |
+| Center Two Thirds | \ |
+| Right Two Thirds | ] |
+| Maximize | ↩ |
+| Center | O |
+| Next Display | = |
+| Previous Display | - |
 
 ## Installation
 
