@@ -41,7 +41,7 @@ xcodegen generate
 open Nudge.xcodeproj
 ```
 
-On first launch, grant Nudge **Accessibility** permissions when prompted in System Settings → Privacy & Security → Accessibility.
+Grant Nudge permissions in **System Settings → Privacy & Security → System & App Protection Override**.
 
 ### Development
 
