@@ -1,10 +1,9 @@
 import Cocoa
 
 final class DisplayHelper {
+
     static let shared = DisplayHelper()
 
-    /// Returns the AppKit screen containing a point expressed in the global
-    /// Core Graphics / Accessibility coordinate space.
     func screen(at point: CGPoint) -> NSScreen? {
         let appKitPoint = self.appKitPoint(fromCGPoint: point)
         for screen in NSScreen.screens {
@@ -15,9 +14,6 @@ final class DisplayHelper {
         return NSScreen.main
     }
 
-    /// AX window frames use the Core Graphics coordinate space, while
-    /// NSScreen frames use AppKit coordinates. Convert every display before
-    /// comparing intersections so vertically arranged displays work too.
     func currentScreen(for windowFrame: CGRect) -> NSScreen {
         let screens = NSScreen.screens
         if let index = Self.bestScreenIndex(
@@ -39,7 +35,6 @@ final class DisplayHelper {
         }
     }
 
-    /// Next screen to the right (by physical position). No wrap.
     func nextScreen(from current: NSScreen) -> NSScreen? {
         let screens = sortedScreens
         guard screens.count > 1 else { return nil }
@@ -49,7 +44,6 @@ final class DisplayHelper {
         return screens[nextIdx]
     }
 
-    /// Previous screen to the left (by physical position). No wrap.
     func previousScreen(from current: NSScreen) -> NSScreen? {
         let screens = sortedScreens
         guard screens.count > 1 else { return nil }

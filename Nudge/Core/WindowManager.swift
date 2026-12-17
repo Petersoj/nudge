@@ -6,19 +6,36 @@ private let log = OSLog(subsystem: "run.nudge.app", category: "WindowManager")
 private let kAXEnhancedUserInterface = "AXEnhancedUserInterface" as CFString
 
 final class WindowManager {
-    static let shared = WindowManager()
 
+    static let shared = WindowManager()
+    
     // MARK: - Get Focused Window
 
+    private func isSnappable(_ window: AXUIElement) -> Bool {
+        var roleValue: AnyObject?
+        if AXUIElementCopyAttributeValue(window, kAXRoleAttribute as CFString, &roleValue) == .success,
+           let role = roleValue as? String, role != kAXWindowRole {
+            return false
+        }
+        var subroleValue: AnyObject?
+        if AXUIElementCopyAttributeValue(window, kAXSubroleAttribute as CFString, &subroleValue) == .success,
+           let subrole = subroleValue as? String {
+            switch subrole {
+            case kAXFloatingWindowSubrole, kAXSystemFloatingWindowSubrole, kAXSystemDialogSubrole:
+                return false
+            default:
+                break
+            }
+        }
+        return true
+    }
+
     func getFocusedWindow() -> AXUIElement? {
-        // Step 1: Get the frontmost app's PID (two strategies)
         let pid: pid_t
         let appElement: AXUIElement
-
         let systemWide = AXUIElementCreateSystemWide()
         var focusedApp: AnyObject?
         let appResult = AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &focusedApp)
-
         if appResult == .success, let axApp = axElement(from: focusedApp) {
             var p: pid_t = 0
             guard AXUIElementGetPid(axApp, &p) == .success else { return nil }
@@ -31,15 +48,10 @@ final class WindowManager {
             os_log("getFocusedWindow: no app found")
             return nil
         }
-
         let appName = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid:\(pid)"
-
-        // Step 2: Try AX attributes to get the focused/main window
         if let window = axWindow(from: appElement, appName: appName) {
             return window
         }
-
-        // Step 3: If appElement came from systemWide, also try PID-based element
         if appResult == .success {
             let pidApp = AXUIElementCreateApplication(pid)
             if let window = axWindow(from: pidApp, appName: appName) {
@@ -47,37 +59,29 @@ final class WindowManager {
                 return window
             }
         }
-
-        // Step 4: Use CGWindowList to find the topmost on-screen window for this PID,
-        //         then match it to an AX window by position
         if let window = windowViaCGWindowList(pid: pid, appName: appName) {
             return window
         }
-
         os_log("getFocusedWindow: ALL methods failed [\(appName)]")
         return nil
     }
 
-    /// Try focusedWindow → mainWindow → windows[] on an AX app element
     private func axWindow(from appElement: AXUIElement, appName: String) -> AXUIElement? {
-        // focusedWindow
         var fw: AnyObject?
         if AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &fw) == .success,
-           let w = axElement(from: fw), getPosition(of: w) != nil {
+           let w = axElement(from: fw), isSnappable(w), getPosition(of: w) != nil {
             return w
         }
-        // mainWindow
         var mw: AnyObject?
         if AXUIElementCopyAttributeValue(appElement, kAXMainWindowAttribute as CFString, &mw) == .success,
-           let w = axElement(from: mw), getPosition(of: w) != nil {
+           let w = axElement(from: mw), isSnappable(w), getPosition(of: w) != nil {
             return w
         }
-        // walk windows array
         var wl: AnyObject?
         if AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &wl) == .success,
            let windows = wl as? [AXUIElement] {
             for w in windows {
-                if getPosition(of: w) != nil, getSize(of: w) != nil {
+                if isSnappable(w), getPosition(of: w) != nil, getSize(of: w) != nil {
                     return w
                 }
             }
@@ -85,12 +89,8 @@ final class WindowManager {
         return nil
     }
 
-    /// Use CGWindowListCopyWindowInfo to find the topmost window for a PID,
-    /// then match its bounds against AX windows to return the correct AXUIElement
     private func windowViaCGWindowList(pid: pid_t, appName: String) -> AXUIElement? {
         let allWindows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-
-        // Find the topmost (first in z-order) normal window for this PID
         var targetBounds: CGRect?
         for info in allWindows {
             guard let wPid = info[kCGWindowOwnerPID as String] as? pid_t, wPid == pid,
@@ -98,22 +98,18 @@ final class WindowManager {
                   let bounds = info[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
             let x = bounds["X"] ?? 0, y = bounds["Y"] ?? 0
             let w = bounds["Width"] ?? 0, h = bounds["Height"] ?? 0
-            if w > 50 && h > 50 { // skip tiny windows (tooltips, etc.)
+            if w > 50 && h > 50 {
                 targetBounds = CGRect(x: x, y: y, width: w, height: h)
-                break // first match = topmost in z-order
+                break
             }
         }
-
         guard let target = targetBounds else { return nil }
-
-        // Now match against AX windows by position
         let pidApp = AXUIElementCreateApplication(pid)
         var wl: AnyObject?
         guard AXUIElementCopyAttributeValue(pidApp, kAXWindowsAttribute as CFString, &wl) == .success,
               let windows = wl as? [AXUIElement] else { return nil }
-
         for w in windows {
-            guard let pos = getPosition(of: w), let size = getSize(of: w) else { continue }
+            guard isSnappable(w), let pos = getPosition(of: w), let size = getSize(of: w) else { continue }
             if abs(pos.x - target.origin.x) < 10 &&
                abs(pos.y - target.origin.y) < 10 &&
                abs(size.width - target.width) < 10 &&
@@ -122,15 +118,12 @@ final class WindowManager {
                 return w
             }
         }
-
-        // If no exact match, return the first window that has both pos and size
         for w in windows {
-            if getPosition(of: w) != nil, getSize(of: w) != nil {
+            if isSnappable(w), getPosition(of: w) != nil, getSize(of: w) != nil {
                 os_log("getFocusedWindow: OK via CGWindowList first-visible [\(appName)]")
                 return w
             }
         }
-
         return nil
     }
 
@@ -184,8 +177,6 @@ final class WindowManager {
         return resized && positioned
     }
 
-    /// Disable AXEnhancedUserInterface on the app — Chrome/Chromium enables this
-    /// which causes animated window moves via AX. Rectangle uses the same workaround.
     private func disableEnhancedUI(for window: AXUIElement) {
         var pid: pid_t = 0
         guard AXUIElementGetPid(window, &pid) == .success else { return }
@@ -199,13 +190,11 @@ final class WindowManager {
     // MARK: - Snap Actions
 
     func performAction(_ action: SnapAction) {
-        // Try AX-based window detection first
-        if let window = getFocusedWindow() {
-            performActionOnAXWindow(window, action: action)
+        guard let window = getFocusedWindow() else {
+            os_log("performAction: no focused window", log: log, type: .error)
             return
         }
-        os_log("performAction(\(action.rawValue)): no focused window")
-        os_log("performAction: no focused window", log: log, type: .error)
+        performActionOnAXWindow(window, action: action)
     }
 
     func performActionOnAllWindows(_ action: SnapAction, exceptThisWindow: AXUIElement? = nil) {
@@ -221,7 +210,7 @@ final class WindowManager {
                 inaccessibleAppCount += 1
                 continue
             }
-            allWindows.append(contentsOf: windows)
+            allWindows.append(contentsOf: windows.filter { isSnappable($0) })
         }
         if let excluded = exceptThisWindow {
             allWindows.removeAll { CFEqual($0, excluded) }

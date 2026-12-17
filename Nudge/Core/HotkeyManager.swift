@@ -9,6 +9,7 @@ enum SnapActionTarget: String, CaseIterable {
 }
 
 final class HotkeyManager {
+
     static let shared = HotkeyManager()
     private var hotkeyRefs: [EventHotKeyRef] = []
     private var actionMap: [UInt32: (action: SnapAction, target: SnapActionTarget)] = [:]
