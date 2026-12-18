@@ -6,9 +6,9 @@ Fork of [mikusnuz/nudge](https://github.com/mikusnuz/nudge), with modifications 
 
 | Window Target | Hotkey Prefix |
 |--------|----------|
-| Currently focused | ⌃⌥ |
-| All windows (including hidden ones) | ⌃⌥⌘ |
-| Currently focused follows suffix, all other windows (including hidden ones) follow opposite suffix | ⌃⌘ |
+| Focused | ⌃⌥ |
+| All (including hidden) | ⌃⌥⌘ |
+| Focused follows suffix, non-focused (including hidden) follow opposite suffix | ⌃⌘ |
 
 | Action | Hotkey Suffix |
 |--------|----------|
@@ -41,7 +41,7 @@ xcodegen generate
 open Nudge.xcodeproj
 ```
 
-Grant Nudge permissions in **System Settings → Privacy & Security → System & App Protection Override**.
+After launching, grant Nudge permissions in **System Settings → Privacy & Security → System & App Protection Override**.
 
 ### Development
 
@@ -49,4 +49,4 @@ Press **⌘R** to build and run for development.
 
 ### Production
 
-Xcode → Product → Archive → Distribute App → Custom → Copy App
+Xcode → Product → Archive → Distribute App → Custom → Copy App to `/Applications`
